@@ -1,0 +1,48 @@
+[
+  {
+    "input": {
+      "items": [
+        {
+          "name": "app",
+          "changed": true
+        },
+        {
+          "name": "lib",
+          "changed": false
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "selected": [
+        "app"
+      ]
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "name": "",
+          "changed": true
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate target",
+      "selected": []
+    }
+  },
+  {
+    "input": {
+      "items": []
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "selected": []
+    }
+  }
+]

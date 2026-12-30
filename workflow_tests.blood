@@ -1,0 +1,28 @@
+namespace blood_build
+
+test "workflow case 1" {
+    let encoded = process_json("{\"items\":[{\"name\":\"app\",\"changed\":true},{\"name\":\"lib\",\"changed\":false}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.error == ""
+    assert result.selected.len() == 1
+    assert result.selected[0] == "app"
+}
+
+test "workflow case 2" {
+    let encoded = process_json("{\"items\":[{\"name\":\"\",\"changed\":true}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "invalid or duplicate target"
+    assert result.selected.len() == 0
+
+}
+
+test "workflow case 3" {
+    let encoded = process_json("{\"items\":[]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.error == ""
+    assert result.selected.len() == 0
+
+}
