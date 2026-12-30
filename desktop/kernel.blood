@@ -1,0 +1,33 @@
+namespace build_desktop
+@derive(std.Json)
+pub struct Item {
+    pub name: str
+    pub changed: bool
+}
+@derive(std.Json)
+pub struct Request {
+    pub items: Vec<Item>
+}
+@derive(std.Json)
+pub struct Response {
+    pub ok: bool
+    pub error: str
+    pub selected: Vec<str>
+}
+priv fn bad(message: str) -> Response { Response { ok: false, error: message.clone(), selected: [] } }
+pub fn plan(req: Request) -> Response {
+    if !bloodworks.fits(req.items.len(), 0, 4096) { return bad("item limit") }
+    let selected: Vec<str> = []
+    let seen: Vec<str> = []
+    for i in 0..req.items.len() {
+        let e = req.items[i]
+        if e.name.trim().is_empty() || seen.contains(e.name) { return bad("invalid or duplicate target") }
+        seen.push(e.name.clone())
+        if e.changed { selected.push(e.name.clone()) }
+    }
+    Response { ok: true, error: "", selected: move selected }
+}
+pub fn process_json(text: str) -> str fails { std.json.Bad } {
+    let req = std.json.decode<Request>(text)?
+    std.json.encode(plan(req))
+}
