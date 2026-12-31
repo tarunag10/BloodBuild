@@ -1,33 +1,73 @@
 namespace build_desktop
+
 @derive(std.Json)
 pub struct Item {
     pub name: str
     pub changed: bool
 }
+
 @derive(std.Json)
 pub struct Request {
     pub items: Vec<Item>
 }
+
 @derive(std.Json)
 pub struct Response {
     pub ok: bool
     pub error: str
     pub selected: Vec<str>
+    pub selected_list: Vec<str>
+    pub selected_count: u64
+    pub unchanged_count: u64
+    pub total_targets: u64
+    pub rebuild_required: bool
 }
-priv fn bad(message: str) -> Response { Response { ok: false, error: message.clone(), selected: [] } }
+
+pub const MAX_ITEMS: u64 = 4096
+pub const MAX_INPUT_BYTES: u64 = 1048576
+
+priv fn bad(message: str) -> Response {
+    Response { ok: false, error: message.clone(), selected: [], selected_list: [], selected_count: 0, unchanged_count: 0, total_targets: 0, rebuild_required: false }
+}
+
 pub fn plan(req: Request) -> Response {
-    if !bloodworks.fits(req.items.len(), 0, 4096) { return bad("item limit") }
+    let n = req.items.len()
+    if !bloodworks.fits(n, 0, MAX_ITEMS) { return bad("item limit") }
     let selected: Vec<str> = []
+    let selected_list: Vec<str> = []
     let seen: Vec<str> = []
-    for i in 0..req.items.len() {
+    let selected_count: u64 = 0
+    let unchanged_count: u64 = 0
+    let total_targets: u64 = 0
+    for i in 0..n {
         let e = req.items[i]
-        if e.name.trim().is_empty() || seen.contains(e.name) { return bad("invalid or duplicate target") }
-        seen.push(e.name.clone())
-        if e.changed { selected.push(e.name.clone()) }
+        let name = e.name.trim()
+        if name.is_empty() || seen.contains(name) { return bad("invalid or duplicate target") }
+        seen.push(name.clone())
+        if !bloodworks.fits(total_targets, 1, std.u64.MAX) { return bad("counter overflow") }
+        total_targets += 1
+        if e.changed {
+            if !bloodworks.fits(selected_count, 1, std.u64.MAX) { return bad("counter overflow") }
+            selected_count += 1
+            selected.push(e.name.clone())
+            selected_list.push(e.name.clone())
+        } else {
+            if !bloodworks.fits(unchanged_count, 1, std.u64.MAX) { return bad("counter overflow") }
+            unchanged_count += 1
+        }
     }
-    Response { ok: true, error: "", selected: move selected }
+    let subset = true
+    for i in 0..selected.len() {
+        if !seen.contains(selected[i]) { subset = false }
+    }
+    if !subset { return bad("selection outside manifest") }
+    let rebuild_required = selected_count > 0
+    Response { ok: true, error: "", selected: move selected, selected_list: move selected_list, selected_count, unchanged_count, total_targets, rebuild_required }
 }
+
 pub fn process_json(text: str) -> str fails { std.json.Bad } {
+    if text.len() > MAX_INPUT_BYTES { return std.json.encode(bad("input too large")) }
     let req = std.json.decode<Request>(text)?
     std.json.encode(plan(req))
 }
+

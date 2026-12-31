@@ -1,5 +1,17 @@
 namespace blood_build
 
+priv fn big_manifest(n: u64, changed_every: u64) -> str {
+    let text: str = "{\"items\":["
+    for i in 0..n {
+        if i > 0 { text.push(",") }
+        text.push("{\"name\":\"t${i}\",\"changed\":")
+        if changed_every > 0 && i % changed_every == 0 { text.push("true") } else { text.push("false") }
+        text.push("}")
+    }
+    text.push("]}")
+    text
+}
+
 test "workflow case 1" {
     let encoded = process_json("{\"items\":[{\"name\":\"app\",\"changed\":true},{\"name\":\"lib\",\"changed\":false}]}")?
     let result = std.json.decode<Response>(encoded)?
@@ -7,6 +19,12 @@ test "workflow case 1" {
     assert result.error == ""
     assert result.selected.len() == 1
     assert result.selected[0] == "app"
+    assert result.selected_list.len() == 1
+    assert result.selected_list[0] == "app"
+    assert result.selected_count == 1
+    assert result.unchanged_count == 1
+    assert result.total_targets == 2
+    assert result.rebuild_required == true
 }
 
 test "workflow case 2" {
@@ -15,7 +33,11 @@ test "workflow case 2" {
     assert result.ok == false
     assert result.error == "invalid or duplicate target"
     assert result.selected.len() == 0
-
+    assert result.selected_list.len() == 0
+    assert result.selected_count == 0
+    assert result.unchanged_count == 0
+    assert result.total_targets == 0
+    assert result.rebuild_required == false
 }
 
 test "workflow case 3" {
@@ -24,5 +46,153 @@ test "workflow case 3" {
     assert result.ok == true
     assert result.error == ""
     assert result.selected.len() == 0
+    assert result.selected_list.len() == 0
+    assert result.selected_count == 0
+    assert result.unchanged_count == 0
+    assert result.total_targets == 0
+    assert result.rebuild_required == false
+}
 
+test "all unchanged yields empty selection" {
+    let encoded = process_json("{\"items\":[{\"name\":\"a\",\"changed\":false},{\"name\":\"b\",\"changed\":false},{\"name\":\"c\",\"changed\":false}]}")?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == true
+    assert r.error == ""
+    assert r.selected.len() == 0
+    assert r.selected_list.len() == 0
+    assert r.selected_count == 0
+    assert r.unchanged_count == 3
+    assert r.total_targets == 3
+    assert r.rebuild_required == false
+}
+
+test "all changed selects every target" {
+    let encoded = process_json("{\"items\":[{\"name\":\"a\",\"changed\":true},{\"name\":\"b\",\"changed\":true},{\"name\":\"c\",\"changed\":true}]}")?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == true
+    assert r.selected_count == 3
+    assert r.unchanged_count == 0
+    assert r.total_targets == 3
+    assert r.rebuild_required == true
+    assert r.selected.len() == 3
+    assert r.selected_list.len() == 3
+    assert r.selected_list[0] == "a"
+    assert r.selected_list[1] == "b"
+    assert r.selected_list[2] == "c"
+}
+
+test "mixed order preserved" {
+    let encoded = process_json("{\"items\":[{\"name\":\"z\",\"changed\":true},{\"name\":\"a\",\"changed\":false},{\"name\":\"m\",\"changed\":true},{\"name\":\"b\",\"changed\":true}]}")?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == true
+    assert r.selected.len() == 3
+    assert r.selected[0] == "z"
+    assert r.selected[1] == "m"
+    assert r.selected[2] == "b"
+    assert r.selected_list[0] == "z"
+    assert r.selected_list[1] == "m"
+    assert r.selected_list[2] == "b"
+    assert r.selected_count == 3
+    assert r.unchanged_count == 1
+    assert r.total_targets == 4
+    assert r.rebuild_required == true
+}
+
+test "duplicate name rejected" {
+    let encoded = process_json("{\"items\":[{\"name\":\"app\",\"changed\":true},{\"name\":\"app\",\"changed\":false}]}")?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == false
+    assert r.error == "invalid or duplicate target"
+    assert r.selected.len() == 0
+    assert r.selected_list.len() == 0
+    assert r.total_targets == 0
+    assert r.rebuild_required == false
+}
+
+test "trimmed duplicate name rejected" {
+    let encoded = process_json("{\"items\":[{\"name\":\"app\",\"changed\":true},{\"name\":\" app \",\"changed\":false}]}")?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == false
+    assert r.error == "invalid or duplicate target"
+    assert r.selected.len() == 0
+    assert r.rebuild_required == false
+}
+
+test "whitespace-only name rejected" {
+    let encoded = process_json("{\"items\":[{\"name\":\"   \",\"changed\":true}]}")?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == false
+    assert r.error == "invalid or duplicate target"
+    assert r.selected_count == 0
+    assert r.total_targets == 0
+}
+
+test "4096 items accepted" {
+    let encoded = process_json(big_manifest(4096, 4))?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == true
+    assert r.error == ""
+    assert r.total_targets == 4096
+    assert r.selected_count == 1024
+    assert r.unchanged_count == 3072
+    assert r.selected.len() == 1024
+    assert r.selected_list.len() == 1024
+    assert r.selected_list[0] == "t0"
+    assert r.selected_list[1023] == "t4092"
+    assert r.rebuild_required == true
+}
+
+test "4097 items rejected" {
+    let encoded = process_json(big_manifest(4097, 4))?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == false
+    assert r.error == "item limit"
+    assert r.selected.len() == 0
+    assert r.selected_list.len() == 0
+    assert r.selected_count == 0
+    assert r.unchanged_count == 0
+    assert r.total_targets == 0
+    assert r.rebuild_required == false
+}
+
+test "oversized input rejected" {
+    let chunk: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    let text: str = ""
+    for i in 0..32769 { text.push(chunk) }
+    let encoded = process_json(text)?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == false
+    assert r.error == "input too large"
+    assert r.selected_count == 0
+    assert r.total_targets == 0
+    assert r.rebuild_required == false
+}
+
+test "deterministic output" {
+    let input = "{\"items\":[{\"name\":\"z\",\"changed\":true},{\"name\":\"a\",\"changed\":false},{\"name\":\"m\",\"changed\":true}]}"
+    let first = process_json(input)?
+    let second = process_json(input)?
+    assert first == second
+}
+
+test "derived counts are consistent" {
+    let encoded = process_json(big_manifest(17, 3))?
+    let r = std.json.decode<Response>(encoded)?
+    assert r.ok == true
+    assert r.total_targets == 17
+    assert r.selected_count + r.unchanged_count == r.total_targets
+    assert r.selected_count == r.selected.len()
+    assert r.selected_count == r.selected_list.len()
+    for i in 0..r.selected.len() {
+        assert r.selected[i] == r.selected_list[i]
+    }
+}
+
+test "rebuild_required reflects selection" {
+    let clean = std.json.decode<Response>(process_json("{\"items\":[{\"name\":\"a\",\"changed\":false}]}")?)?
+    assert clean.ok == true
+    assert clean.rebuild_required == false
+    let dirty = std.json.decode<Response>(process_json("{\"items\":[{\"name\":\"a\",\"changed\":true}]}")?)?
+    assert dirty.ok == true
+    assert dirty.rebuild_required == true
 }

@@ -1,9 +1,23 @@
-# BloodBuild native desktop prototype
+# BloodBuild native desktop app
 
-Incremental build target planner. Uses the CLI kernel with a parity-checked source snapshot. Edit the supplied JSON, invoke the action, inspect results or clear. This is an exploratory UI, not a full production app, and its action benchmark does not measure GPU rendering.
+A small native Blood UI over the BloodBuild domain kernel. It selects build targets with changed inputs from a supplied JSON build manifest; it executes no commands and inspects no files.
 
-```sh
-cd desktop
+## Features
+
+- Header and short description.
+- Editable JSON input field (pre-filled with a built-in 3-target example).
+- **Analyze** — validates the input and fills the summary panel; shows the domain error string on invalid/duplicate targets or the 4096-item limit, `Invalid JSON` on malformed input, `Input exceeds 1 MiB` on oversized input.
+- **Load sample** — restores the built-in sample manifest.
+- **Clear** — empties the input and resets the summary.
+- Summary panel lines: selected targets, unchanged targets, total targets, rebuild required (yes/no), selected names and a status line.
+
+## Kernel parity
+
+`kernel.blood` is a namespace-renamed snapshot of the repository's `workflow.blood` up to `pub fn bench_workflow`. CI checks exact parity, so domain changes in the root must be mirrored here.
+
+## Commands
+
+```bash
 blood pkg lock
 blood check
 blood lint
@@ -11,7 +25,8 @@ blood test
 blood test --engine native
 blood build build_desktop.main -o desktop-app
 blood bench
-./desktop-app
 ```
 
-Native host prerequisites: https://github.com/anomalyco/blood/tree/v0.0.26/pkg/ui.
+## Limitations
+
+Exploratory headless-tested UI prototype; no networking, no persistence, no dependency graph.

@@ -17,7 +17,14 @@
       "error": "",
       "selected": [
         "app"
-      ]
+      ],
+      "selected_list": [
+        "app"
+      ],
+      "selected_count": 1,
+      "unchanged_count": 1,
+      "total_targets": 2,
+      "rebuild_required": true
     }
   },
   {
@@ -32,7 +39,12 @@
     "expected": {
       "ok": false,
       "error": "invalid or duplicate target",
-      "selected": []
+      "selected": [],
+      "selected_list": [],
+      "selected_count": 0,
+      "unchanged_count": 0,
+      "total_targets": 0,
+      "rebuild_required": false
     }
   },
   {
@@ -42,7 +54,222 @@
     "expected": {
       "ok": true,
       "error": "",
-      "selected": []
+      "selected": [],
+      "selected_list": [],
+      "selected_count": 0,
+      "unchanged_count": 0,
+      "total_targets": 0,
+      "rebuild_required": false
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "name": "a",
+          "changed": false
+        },
+        {
+          "name": "b",
+          "changed": false
+        },
+        {
+          "name": "c",
+          "changed": false
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "selected": [],
+      "selected_list": [],
+      "selected_count": 0,
+      "unchanged_count": 3,
+      "total_targets": 3,
+      "rebuild_required": false
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "name": "a",
+          "changed": true
+        },
+        {
+          "name": "b",
+          "changed": true
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "selected": [
+        "a",
+        "b"
+      ],
+      "selected_list": [
+        "a",
+        "b"
+      ],
+      "selected_count": 2,
+      "unchanged_count": 0,
+      "total_targets": 2,
+      "rebuild_required": true
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "name": "app",
+          "changed": true
+        },
+        {
+          "name": "app",
+          "changed": false
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate target",
+      "selected": [],
+      "selected_list": [],
+      "selected_count": 0,
+      "unchanged_count": 0,
+      "total_targets": 0,
+      "rebuild_required": false
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "name": "   ",
+          "changed": true
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate target",
+      "selected": [],
+      "selected_list": [],
+      "selected_count": 0,
+      "unchanged_count": 0,
+      "total_targets": 0,
+      "rebuild_required": false
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "name": "app",
+          "changed": true
+        },
+        {
+          "name": " app ",
+          "changed": false
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid or duplicate target",
+      "selected": [],
+      "selected_list": [],
+      "selected_count": 0,
+      "unchanged_count": 0,
+      "total_targets": 0,
+      "rebuild_required": false
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "name": "z",
+          "changed": true
+        },
+        {
+          "name": "a",
+          "changed": false
+        },
+        {
+          "name": "m",
+          "changed": true
+        },
+        {
+          "name": "b",
+          "changed": true
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "selected": [
+        "z",
+        "m",
+        "b"
+      ],
+      "selected_list": [
+        "z",
+        "m",
+        "b"
+      ],
+      "selected_count": 3,
+      "unchanged_count": 1,
+      "total_targets": 4,
+      "rebuild_required": true
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "name": "core",
+          "changed": false
+        },
+        {
+          "name": "cli",
+          "changed": true
+        },
+        {
+          "name": "docs",
+          "changed": false
+        },
+        {
+          "name": "gui",
+          "changed": true
+        },
+        {
+          "name": "tests",
+          "changed": true
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "selected": [
+        "cli",
+        "gui",
+        "tests"
+      ],
+      "selected_list": [
+        "cli",
+        "gui",
+        "tests"
+      ],
+      "selected_count": 3,
+      "unchanged_count": 2,
+      "total_targets": 5,
+      "rebuild_required": true
     }
   }
 ]

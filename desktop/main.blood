@@ -1,19 +1,106 @@
 namespace build_desktop
 
+priv const SAMPLE: str = "{\"items\":[{\"name\":\"app\",\"changed\":true},{\"name\":\"lib\",\"changed\":false},{\"name\":\"core\",\"changed\":true}]}"
+
 @derive(Eq)
-enum Msg { Edit(str), Analyze, Clear }
+enum Msg { Edit(str), Analyze, LoadSample, Clear }
+
+struct Summary {
+    status: str
+    selected_line: str
+    unchanged_line: str
+    total_line: str
+    rebuild_line: str
+    names_line: str
+}
 
 struct State {
-    input: str = "{\"items\":[{\"name\":\"app\",\"changed\":true},{\"name\":\"lib\",\"changed\":false}]}"
-    result: str = "Ready"
+    input: str = SAMPLE
+    status: str = "Ready"
+    selected_line: str = "Selected targets: -"
+    unchanged_line: str = "Unchanged targets: -"
+    total_line: str = "Total targets: -"
+    rebuild_line: str = "Rebuild required: -"
+    names_line: str = "Selected: -"
+}
+
+priv fn manifest(n: u64) -> str {
+    let text: str = "{\"items\":["
+    for i in 0..n {
+        if i > 0 { text.push(",") }
+        text.push("{\"name\":\"t${i}\",\"changed\":")
+        if i % 2 == 0 { text.push("true") } else { text.push("false") }
+        text.push("}")
+    }
+    text.push("]}")
+    text
+}
+
+fn join_names(names: Vec<str>) -> str {
+    if names.len() == 0 { return "(none)" }
+    let out: str = ""
+    for i in 0..names.len() {
+        if i > 0 { out.push(", ") }
+        out.push(names[i].clone())
+    }
+    out
+}
+
+fn empty_summary() -> Summary {
+    Summary { status: "Ready", selected_line: "Selected targets: -", unchanged_line: "Unchanged targets: -", total_line: "Total targets: -", rebuild_line: "Rebuild required: -", names_line: "Selected: -" }
+}
+
+fn analyze_summary(input: str) -> Summary {
+    let out = empty_summary()
+    if input.len() > MAX_INPUT_BYTES {
+        out.status = "Input exceeds 1 MiB"
+        return out
+    }
+    let encoded = process_json(input) ?? ""
+    let r = std.json.decode<Response>(encoded) catch {
+        std.json.Bad { .. } => {
+            out.status = "Invalid JSON"
+            return out
+        }
+    }
+    if !r.ok {
+        out.status = r.error.clone()
+        return out
+    }
+    let joined = join_names(r.selected_list)
+    out.status = "Analysis complete: ${r.total_targets} targets"
+    out.selected_line = "Selected targets: ${r.selected_count}"
+    out.unchanged_line = "Unchanged targets: ${r.unchanged_count}"
+    out.total_line = "Total targets: ${r.total_targets}"
+    out.rebuild_line = "Rebuild required: no"
+    if r.rebuild_required { out.rebuild_line = "Rebuild required: yes" }
+    out.names_line = "Selected: $joined"
+    out
 }
 
 fn analyze(input: str) -> str {
-    if input.len() > 1048576 { return "Input exceeds 1 MiB" }
-    let encoded = process_json(input) ?? ""
-    let result = std.json.decode<Response>(encoded) catch { std.json.Bad { .. } => return "Invalid JSON" }
-    if !result.ok { return result.error.clone() }
-    "Selected targets: ${result.selected.len()}"
+    let r = analyze_summary(input)
+    if !r.status.starts_with("Analysis complete") { return r.status.clone() }
+    "${r.status} | ${r.selected_line} | ${r.unchanged_line} | ${r.total_line} | ${r.rebuild_line} | ${r.names_line}"
+}
+
+fn reset_state(mut s: State) {
+    let base = empty_summary()
+    s.status = base.status
+    s.selected_line = base.selected_line
+    s.unchanged_line = base.unchanged_line
+    s.total_line = base.total_line
+    s.rebuild_line = base.rebuild_line
+    s.names_line = base.names_line
+}
+
+fn apply_summary(mut s: State, move r: Summary) {
+    s.status = r.status
+    s.selected_line = r.selected_line
+    s.unchanged_line = r.unchanged_line
+    s.total_line = r.total_line
+    s.rebuild_line = r.rebuild_line
+    s.names_line = r.names_line
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
@@ -23,30 +110,50 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     let result_style = v.style(ui.Style { bg: .Some(t.surface), pad: ui.Insets.all(16.0), radius: 10.0 })
     v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
         v.text("title", "BloodBuild", title)
-        v.label("Incremental build target planner")
+        v.label("Select build targets with changed inputs from a supplied JSON build manifest. No command execution.")
         v.field("input", "Build manifest JSON", s.input, ui.FieldSpec { h: .Fixed(42.0) }) { move value => .Edit(move value) }
         v.row("actions", ui.Box { gap: 8.0 }) { mut v =>
-            v.button("analyze", "Select targets", .Analyze)
+            v.button("analyze", "Analyze", .Analyze)
+            v.button("sample", "Load sample", .LoadSample)
             v.button("clear", "Clear", .Clear)
         }
         v.col("result", ui.Box { style: result_style, gap: 8.0 }) { mut v =>
             v.label("Summary")
-            v.label(s.result)
+            v.label(s.selected_line)
+            v.label(s.unchanged_line)
+            v.label(s.total_line)
+            v.label(s.rebuild_line)
+            v.label(s.names_line)
+            v.label(s.status)
         }
     }
 }
 
 fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
-        .Edit(value) => { s.input = value.clone(); s.result = "Ready" }
-        .Analyze => s.result = analyze(s.input)
-        .Clear => { s.input = ""; s.result = "Ready" }
+        .Edit(value) => {
+            s.input = value.clone()
+            reset_state(mut s)
+        }
+        .Analyze => {
+            let r = analyze_summary(s.input)
+            apply_summary(mut s, r)
+        }
+        .LoadSample => {
+            s.input = SAMPLE.clone()
+            reset_state(mut s)
+            s.status = "Sample loaded"
+        }
+        .Clear => {
+            s.input = ""
+            reset_state(mut s)
+        }
     }
     move cmds
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost } { ui.run("BloodBuild", 720.0, 340.0, State {}, draw, on) }
+    provide { ui.WindowHost } { ui.run("BloodBuild", 720.0, 560.0, State {}, draw, on) }
 }
 
 pub fn bench_desktop_action(mut b: std.perf.Bencher) -> u64 {

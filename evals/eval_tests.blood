@@ -1,0 +1,44 @@
+namespace blood_build
+
+test "score bps handles empty and exact" {
+    assert score_bps(0, 0) == 0
+    assert score_bps(10, 9) == 9000
+    assert score_bps(10, 10) == 10000
+    assert score_bps(4, 0) == 0
+}
+
+test "score bps rounds to nearest basis point" {
+    assert score_bps(3, 2) == 6667
+    assert score_bps(100, 95) == 9500
+    assert score_bps(6, 1) == 1667
+    assert score_bps(16, 15) == 9375
+}
+
+test "threshold boundary" {
+    assert threshold_ok(9000) == true
+    assert threshold_ok(9001) == true
+    assert threshold_ok(8999) == false
+}
+
+test "str vecs equal compares length and order" {
+    let a: Vec<str> = ["app", "lib"]
+    let b: Vec<str> = ["app", "lib"]
+    let c: Vec<str> = ["lib", "app"]
+    let d: Vec<str> = ["app"]
+    assert str_vecs_equal(a, b) == true
+    assert str_vecs_equal(a, c) == false
+    assert str_vecs_equal(a, d) == false
+}
+
+test "responses equal compares all fields" {
+    let a = Response { ok: true, error: "", selected: ["app"], selected_list: ["app"], selected_count: 1, unchanged_count: 1, total_targets: 2, rebuild_required: true }
+    let b = Response { ok: true, error: "", selected: ["app"], selected_list: ["app"], selected_count: 1, unchanged_count: 1, total_targets: 2, rebuild_required: true }
+    assert responses_equal(a, b) == true
+    let c = Response { ok: true, error: "", selected: ["app"], selected_list: ["app"], selected_count: 1, unchanged_count: 1, total_targets: 2, rebuild_required: false }
+    assert responses_equal(a, c) == false
+    let d = Response { ok: true, error: "", selected: ["lib"], selected_list: ["app"], selected_count: 1, unchanged_count: 1, total_targets: 2, rebuild_required: true }
+    assert responses_equal(a, d) == false
+    let e = Response { ok: false, error: "item limit", selected: [], selected_list: [], selected_count: 0, unchanged_count: 0, total_targets: 0, rebuild_required: false }
+    let f = Response { ok: false, error: "invalid or duplicate target", selected: [], selected_list: [], selected_count: 0, unchanged_count: 0, total_targets: 0, rebuild_required: false }
+    assert responses_equal(e, f) == false
+}
